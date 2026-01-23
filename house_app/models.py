@@ -1,26 +1,37 @@
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 from phonenumber_field.modelfields import PhoneNumberField
-from django.conf import settings
 
 
 class UserProfile(AbstractUser):
     user_name = models.CharField(max_length=30)
     phone_number = PhoneNumberField(null=True, blank=True)
     RoleChoices = (
-    ('admin', 'admin'), #75%
-    ('seller', 'seller'), #50%
-    ('beyer', 'beyer'),) #25%
+    ('admin', 'admin'),
+    ('seller', 'seller'),
+    ('beyer', 'beyer'),)
     role = models.CharField(max_length=30, choices=RoleChoices)
     date_registered = models.DateTimeField(auto_now_add=True)
 
 
+class City(models.Model):
+        city_name = models.CharField(null = True,blank=True)
+        city_image = models.ImageField(upload_to='city_image')
+
+        def __str__(self):
+            return self.city_name
+
+class District(models.Model):
+    city = models.ForeignKey(City,on_delete=models.CASCADE,related_name='districts' )
+    name = models.CharField(max_length=100)
+
+    def __str__(self):
+        return f"{self.city} - {self.name}"
+
 
 class Property(models.Model):
-    title_ru = models.CharField(max_length=255)
-    title_en = models.CharField(max_length=255, blank=True, null=True)
-    description_ru = models.TextField()
-    description_en = models.TextField(blank=True, null=True)
+    title = models.CharField(max_length=50)
+    description = models.TextField(null=True,blank=True)
     PROPERTY_TYPE_CHOICES = (
         ('apartment', 'Apartment'),
         ('house', 'House'),
@@ -28,9 +39,9 @@ class Property(models.Model):
         ('commercial', 'Commercial'),)
     property_type = models.CharField(max_length=20, choices=PROPERTY_TYPE_CHOICES)
     region = models.CharField(max_length=100)
-    city = models.CharField(max_length=100)
-    district = models.CharField(max_length=100, blank=True, null=True)
-    address = models.CharField(max_length=255)
+    city = models.ForeignKey(City,on_delete=models.CASCADE,related_name='city')
+    district = models.ForeignKey(District,on_delete=models.CASCADE,related_name='district')
+    address = models.CharField(max_length=50)
     area = models.FloatField(help_text="Площадь в м²")
     price = models.DecimalField(max_digits=12, decimal_places=2)
     rooms = models.PositiveIntegerField()
@@ -46,12 +57,24 @@ class Property(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
-        return self.title_ru
+        return self.title
+
+    def get_avg_rating(self):
+        reviews = self.reviews.all()
+        if reviews.exists():
+            return round(sum([i.rating for i in reviews]) / reviews.count(), 1)
+        return 0
+
+    def get_count_people(self):
+        return self.reviews.count()
+
+    def get_price_property(self):
+        return self.price_per_night * 2
 
 
 
 class PropertyImage(models.Model):
-    property = models.ForeignKey(Property, on_delete=models.CASCADE)
+    property = models.ForeignKey(Property,on_delete=models.CASCADE)
     image = models.ImageField(upload_to='properties/images/')
 
     def __str__(self):
@@ -67,18 +90,14 @@ class PropertyDocument(models.Model):
         return self.name
 
 
-
-
 class Review(models.Model):
     author = models.ForeignKey(UserProfile,on_delete=models.CASCADE, related_name='reviews_written')
     seller = models.ForeignKey(UserProfile, on_delete=models.CASCADE, related_name='reviews_received')
     rating = models.PositiveSmallIntegerField(choices=((i, i) for i in range(1, 6)))
-    comment = models.TextField()
+    comment = models.TextField(null=True,blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
-    class Meta:
-        unique_together = ('author', 'seller')
-        ordering = ['-created_at']
 
     def __str__(self):
         return f"Review {self.rating}/5 from {self.author} to {self.seller}"
+
