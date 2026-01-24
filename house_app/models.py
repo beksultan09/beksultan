@@ -7,22 +7,23 @@ class UserProfile(AbstractUser):
     user_name = models.CharField(max_length=30)
     phone_number = PhoneNumberField(null=True, blank=True)
     RoleChoices = (
-    ('admin', 'admin'),
-    ('seller', 'seller'),
-    ('beyer', 'beyer'),)
+        ('admin', 'admin'),
+        ('seller', 'seller'),
+        ('buyer', 'buyer'),)
     role = models.CharField(max_length=30, choices=RoleChoices)
     date_registered = models.DateTimeField(auto_now_add=True)
 
 
 class City(models.Model):
-        city_name = models.CharField(null = True,blank=True)
-        city_image = models.ImageField(upload_to='city_image')
+    city_name = models.CharField(max_length=100, null=True, blank=True)
+    city_image = models.ImageField(upload_to='city_image')
 
-        def __str__(self):
-            return self.city_name
+    def __str__(self):
+        return self.city_name
+
 
 class District(models.Model):
-    city = models.ForeignKey(City,on_delete=models.CASCADE,related_name='districts' )
+    city = models.ForeignKey(City, on_delete=models.CASCADE, related_name='districts')
     name = models.CharField(max_length=100)
 
     def __str__(self):
@@ -31,7 +32,7 @@ class District(models.Model):
 
 class Property(models.Model):
     title = models.CharField(max_length=50)
-    description = models.TextField(null=True,blank=True)
+    description = models.TextField(null=True, blank=True)
     PROPERTY_TYPE_CHOICES = (
         ('apartment', 'Apartment'),
         ('house', 'House'),
@@ -39,8 +40,8 @@ class Property(models.Model):
         ('commercial', 'Commercial'),)
     property_type = models.CharField(max_length=20, choices=PROPERTY_TYPE_CHOICES)
     region = models.CharField(max_length=100)
-    city = models.ForeignKey(City,on_delete=models.CASCADE,related_name='city')
-    district = models.ForeignKey(District,on_delete=models.CASCADE,related_name='district')
+    city = models.ManyToManyField(City, related_name='properties')  # Изменил related_name
+    district = models.ForeignKey(District, on_delete=models.CASCADE, related_name='properties')
     address = models.CharField(max_length=50)
     area = models.FloatField(help_text="Площадь в м²")
     price = models.DecimalField(max_digits=12, decimal_places=2)
@@ -51,8 +52,8 @@ class Property(models.Model):
         ('new', 'new'),
         ('good', 'good'),
         ('needs_repair', 'needs_repair'),)
-    condition = models.CharField(max_length=20,choices=CONDITION_CHOICES)
-    seller = models.ForeignKey(UserProfile, on_delete=models.CASCADE)
+    condition = models.CharField(max_length=20, choices=CONDITION_CHOICES)
+    seller = models.ForeignKey(UserProfile, on_delete=models.CASCADE, related_name='properties')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -69,12 +70,11 @@ class Property(models.Model):
         return self.reviews.count()
 
     def get_price_property(self):
-        return self.price_per_night * 2
-
+        return self.price
 
 
 class PropertyImage(models.Model):
-    property = models.ForeignKey(Property,on_delete=models.CASCADE)
+    property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name='property_image')
     image = models.ImageField(upload_to='properties/images/')
 
     def __str__(self):
@@ -82,7 +82,7 @@ class PropertyImage(models.Model):
 
 
 class PropertyDocument(models.Model):
-    property = models.ForeignKey(Property, on_delete=models.CASCADE)
+    property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name='documents')
     document = models.FileField(upload_to='properties/documents/')
     name = models.CharField(max_length=100)
 
@@ -91,13 +91,12 @@ class PropertyDocument(models.Model):
 
 
 class Review(models.Model):
-    author = models.ForeignKey(UserProfile,on_delete=models.CASCADE, related_name='reviews_written')
-    seller = models.ForeignKey(UserProfile, on_delete=models.CASCADE, related_name='reviews_received')
+    property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name='reviews')
+    author = models.ForeignKey(UserProfile, on_delete=models.CASCADE, related_name='authored_reviews')
+    seller = models.ForeignKey(UserProfile, on_delete=models.CASCADE, related_name='received_reviews')
     rating = models.PositiveSmallIntegerField(choices=((i, i) for i in range(1, 6)))
-    comment = models.TextField(null=True,blank=True)
+    comment = models.TextField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
-
 
     def __str__(self):
         return f"Review {self.rating}/5 from {self.author} to {self.seller}"
-
